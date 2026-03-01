@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  passwordHash  String
+  username      String?         @unique
+  avatar        String?
+  bio           String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  playlists     Playlist[]
+  likedTracks   Track[]         @relation("UserLikedTracks")
+  recentlyPlayed RecentlyPlayed[]
+
+  @@map("users")
+}
+
+model Track {
+  id            String          @id @default(cuid())
+  title         String
+  artist        String
+  album         String?
+  coverImage    String?
+  audioUrl      String
+  duration      Int             // in seconds
+  source        Source
+  sourceId      String?         // ID from external source
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  playlists     PlaylistTrack[]
+  likedByUsers  User[]          @relation("UserLikedTracks")
+  recentlyPlayed RecentlyPlayed[]
+
+  @@index([source])
+  @@map("tracks")
+}
+
+enum Source {
+  INTERNET_ARCHIVE
+  JAMENDO
+  LOCAL
+  UPLOAD
+}
+
+model Playlist {
+  id            String          @id @default(cuid())
+  name          String
+  description   String?
+  coverImage    String?
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  tracks        PlaylistTrack[]
+
+  @@index([userId])
+  @@map("playlists")
+}
+
+model PlaylistTrack {
+  id            String          @id @default(cuid())
+  playlistId    String
+  playlist      Playlist        @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  trackId       String
+  track         Track           @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  order         Int
+  addedAt       DateTime        @default(now())
+
+  @@unique([playlistId, trackId])
+  @@index([trackId])
+  @@map("playlist_tracks")
+}
+
+model RecentlyPlayed {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackId       String
+  track         Track           @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  playedAt      DateTime        @default(now())
+
+  @@index([userId])
+  @@index([trackId])
+  @@map("recently_played")
+}
+
+model Session {
+  id            String          @id @default(cuid())
+  sessionToken  String          @unique
+  userId        String
+  expires       DateTime
+  createdAt     DateTime        @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
